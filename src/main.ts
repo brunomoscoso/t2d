@@ -145,6 +145,7 @@ async function main() {
     return;
   }
   const { browser, page } = session;
+  const extractionStarted = performance.now();
   let generatedEmailPath: string | undefined;
   const discoveryWarnings = new Map<string, string[]>();
   const runWarnings: string[] = previous?.extractionWarnings ?? [];
@@ -315,6 +316,10 @@ async function main() {
   }
 
   if (generatedEmailPath) openEmailReport(generatedEmailPath);
+  const elapsedSeconds = Math.round((performance.now() - extractionStarted) / 1000);
+  logger.info(
+    `Tempo total da extração: ${Math.floor(elapsedSeconds / 60)} min ${elapsedSeconds % 60} s (sem o tempo de login).`,
+  );
 }
 
 main().catch((error: unknown) => {
