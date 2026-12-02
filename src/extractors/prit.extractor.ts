@@ -1,4 +1,5 @@
-﻿import type { Page } from 'playwright';
+import { logger } from '../utils/logger';
+import type { Page } from 'playwright';
 import { JIRA_URL } from '../config/jira.config';
 import { SELECTORS } from '../config/selectors';
 import type { ExecutionData } from '../types/report.types';
@@ -16,7 +17,7 @@ import {
 } from '../services/extraction-verification.service';
 
 export async function extractPrit(page: Page, prit: string): Promise<ExecutionData> {
-  console.log(`Abrindo ${prit}; a confirmar dados com Jira/Xray.`);
+  logger.debug(`Abrindo ${prit}; a confirmar dados com Jira/Xray.`);
   let expected: ExecutionData | undefined;
   let verificationError = '';
   try {

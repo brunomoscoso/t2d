@@ -3,65 +3,68 @@ import type { PositionDefinition } from '../types/report.types';
 export const DASHBOARD_PAGE_IDS: string[] = ['24360', '24701'];
 
 export const POSITIONS: PositionDefinition[] = [
+  // Edite apenas os PRITs dentro de cada lista; não é necessário mudar o campo.
+  // Sem plano: [] | Um plano: ['PRIT-1234'] | Vários: ['PRIT-1234', 'PRIT-5678'].
+  // Cada plano será apresentado separadamente, com as versões extraídas.
   {
     name: 'COCO PT',
-    testPlanPrit: 'PRIT-8419',
+    testPlanPrits: ['PRIT-8419'],
   },
   {
     name: 'COCO SP',
-    testPlanPrit: 'PRIT-8424',
+    testPlanPrits: ['PRIT-8424'],
   },
   {
     name: 'OPT PT',
-    testPlanPrit: 'PRIT-8687',
+    testPlanPrits: ['PRIT-8687', 'PRIT-8776'],
   },
   {
     name: 'OPT SP',
-    testPlanPrit: '',
+    testPlanPrits: [],
   },
   {
     name: 'Tangerina',
-    testPlanPrit: 'PRIT-8428',
+    testPlanPrits: ['PRIT-8428'],
   },
   {
     name: 'Olivais',
-    testPlanPrit: 'PRIT-8645',
+    testPlanPrits: ['PRIT-8645'],
   },
   {
     name: 'Badajoz',
-    testPlanPrit: 'PRIT-8642',
+    testPlanPrits: ['PRIT-8642'],
   },
   {
     name: 'Reseller',
-    testPlanPrit: 'PRIT-8437',
+    testPlanPrits: ['PRIT-8437'],
   },
   {
     name: 'Las Rosas',
-    testPlanPrit: 'PRIT-8644',
+    testPlanPrits: ['PRIT-8644'],
   },
   {
     name: 'Cyber SP',
-    testPlanPrit: '',
+    testPlanPrits: [],
   },
   {
     name: 'Cyber PT',
-    testPlanPrit: '',
+    testPlanPrits: [],
   },
   {
     name: 'Marinas',
-    testPlanPrit: 'PRIT-8433',
+    testPlanPrits: ['PRIT-8433'],
   },
   {
     name: 'Arco do Cego',
-    testPlanPrit: 'PRIT-8646',
+    testPlanPrits: ['PRIT-8646'],
   },
   {
     name: 'VMPOS - ALGRAGIDE',
-    testPlanPrit: '',
+    testPlanPrits: [],
   },
   {
     name: 'VMPOS - OEIRAS',
-    testPlanPrit: '',
+    testPlanPrits: [],
   },
   {
     name: 'Automação',

@@ -1,3 +1,4 @@
+import { logger } from '../utils/logger';
 import { Page } from 'playwright';
 
 import { SELECTORS } from '../config/selectors';
@@ -15,7 +16,7 @@ function cleanStatus(status: string): string {
     ========================================================= */
 
 export async function extractMainStatus(page: Page): Promise<string> {
-  console.log('Procurando status principal do PRIT...');
+  logger.debug('Procurando status principal do PRIT...');
 
   for (const selector of SELECTORS.mainStatusCandidates) {
     const elements = page.locator(selector);
@@ -77,14 +78,14 @@ export async function extractMainStatus(page: Page): Promise<string> {
       ];
 
       if (knownStatuses.includes(status)) {
-        console.log(`Status principal: ${status}`);
+        logger.debug(`Status principal: ${status}`);
 
         return status;
       }
     }
   }
 
-  console.log('⚠️ Status principal não encontrado.');
+  logger.debug('⚠️ Status principal não encontrado.');
 
   return 'UNKNOWN';
 }

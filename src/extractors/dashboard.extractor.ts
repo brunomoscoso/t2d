@@ -1,3 +1,4 @@
+import { logger } from '../utils/logger';
 import { Locator, Page } from 'playwright';
 
 import { JIRA_URL } from '../config/jira.config';
@@ -79,7 +80,7 @@ function normalizePriority(value: string): string | null {
     ========================================================= */
 
 async function slowScrollToBottom(page: Page): Promise<void> {
-  console.log('Scrollando Dashboard lentamente até o final...');
+  logger.debug('Scrollando Dashboard lentamente até o final...');
 
   await page.evaluate(async () => {
     await new Promise<void>((resolve) => {
@@ -144,7 +145,7 @@ async function slowScrollToBottom(page: Page): Promise<void> {
 
   await page.waitForTimeout(1500);
 
-  console.log('✅ Scroll lento do Dashboard concluído.');
+  logger.debug('✅ Scroll lento do Dashboard concluído.');
 }
 
 /* =========================================================
@@ -166,7 +167,7 @@ async function findOpenDefectsGadget(page: Page): Promise<{
   rawTitle: string;
   title: string;
 }> {
-  console.log('Procurando Open Defect ou Open Defects...');
+  logger.debug('Procurando Open Defect ou Open Defects...');
 
   /* =====================================================
         1. TÍTULO CORRETO
@@ -195,7 +196,7 @@ async function findOpenDefectsGadget(page: Page): Promise<{
     throw new Error('O título encontrado não corresponde a Open Defect ou Open Defects.');
   }
 
-  console.log(`✅ Título encontrado: ${rawTitle}`);
+  logger.debug(`✅ Título encontrado: ${rawTitle}`);
 
   /*
    * Remove:
@@ -209,7 +210,7 @@ async function findOpenDefectsGadget(page: Page): Promise<{
 
   const title = rawTitle.replace(/^Filter Results:\s*/i, '').trim();
 
-  console.log(`Título utilizado: ${title}`);
+  logger.debug(`Título utilizado: ${title}`);
 
   /* =====================================================
         3. HEADER QUE CONTÉM O H2
@@ -236,7 +237,7 @@ async function findOpenDefectsGadget(page: Page): Promise<{
     throw new Error('dashboard-item-header do Open Defects não encontrado.');
   }
 
-  console.log('✅ Header do gadget encontrado.');
+  logger.debug('✅ Header do gadget encontrado.');
 
   /* =====================================================
         4. PRÓXIMA DIV:
@@ -275,7 +276,7 @@ async function findOpenDefectsGadget(page: Page): Promise<{
     timeout: 60000,
   });
 
-  console.log('✅ dashboard-item-content correto encontrado.');
+  logger.debug('✅ dashboard-item-content correto encontrado.');
 
   /* =====================================================
         5. CONFIRMA A TABELA SOMENTE NESSE CONTENT
@@ -289,7 +290,7 @@ async function findOpenDefectsGadget(page: Page): Promise<{
     timeout: 60000,
   });
 
-  console.log('✅ Tabela Open Defects encontrada.');
+  logger.debug('✅ Tabela Open Defects encontrada.');
 
   return {
     content,
@@ -497,7 +498,7 @@ async function extractCurrentPage(table: Locator): Promise<DashboardDefect[]> {
 
   const totalRows = await rows.count();
 
-  console.log(`Linhas de defects encontradas: ${totalRows}`);
+  logger.debug(`Linhas de defects encontradas: ${totalRows}`);
 
   const defects: DashboardDefect[] = [];
 
@@ -558,7 +559,7 @@ async function extractCurrentPage(table: Locator): Promise<DashboardDefect[]> {
      * Mesmo padrão dos Issue Links.
      */
 
-    console.log(`${defect.key} | ${defect.priority} | ${defect.status}`);
+    logger.debug(`${defect.key} | ${defect.priority} | ${defect.status}`);
   }
 
   return defects;
@@ -709,7 +710,7 @@ async function extractAllDefects(page: Page, content: Locator): Promise<Dashboar
 
     const currentDefects = await extractCurrentPage(table);
 
-    console.log(`Dashboard página ${currentPage}: ${currentDefects.length} defects`);
+    logger.debug(`Dashboard página ${currentPage}: ${currentDefects.length} defects`);
 
     for (const defect of currentDefects) {
       defects.set(defect.key, defect);
@@ -734,13 +735,13 @@ export async function extractDashboard(page: Page, pageId: string): Promise<Dash
     pageId,
   )}`;
 
-  console.log('\n');
+  logger.debug('\n');
 
-  console.log('========================================');
+  logger.debug('========================================');
 
-  console.log(`Abrindo Dashboard ${pageId}`);
+  logger.debug(`Abrindo Dashboard ${pageId}`);
 
-  console.log('========================================');
+  logger.debug('========================================');
 
   /* =====================================================
         ABRE DASHBOARD
@@ -752,7 +753,7 @@ export async function extractDashboard(page: Page, pageId: string): Promise<Dash
     timeout: 60000,
   });
 
-  console.log('Aguardando gadgets do Dashboard...');
+  logger.debug('Aguardando gadgets do Dashboard...');
 
   /*
    * Pequena espera inicial para o Jira
@@ -779,7 +780,7 @@ export async function extractDashboard(page: Page, pageId: string): Promise<Dash
 
   const defects = await extractAllDefects(page, content);
 
-  console.log(`✅ Total Dashboard: ${defects.length} defects`);
+  logger.debug(`✅ Total Dashboard: ${defects.length} defects`);
 
   /* =====================================================
         RESULTADO

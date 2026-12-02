@@ -162,6 +162,9 @@ export const globalStatusScript = `
                     selectionVersion: 3,
                     selectionKey: picker.dataset.selectionKey,
                     overallExcluded: excludedOverall.has(row.dataset.position),
+                    excludedPlans: Array.from(document.querySelectorAll('[data-overall-position]'))
+                        .filter(table => table.dataset.reportPosition === row.dataset.position && excludedOverall.has(table.dataset.overallPosition))
+                        .map(table => table.dataset.overallPosition),
                     installation: row.querySelector('[data-installation-select]').value,
                     installationVersion: row.querySelector('[data-installation-version]').value,
                 }));
@@ -178,7 +181,7 @@ export const globalStatusScript = `
             document.querySelectorAll('[data-report-position]').forEach(element => {
                 element.hidden = !selected.has(element.dataset.reportPosition)
                     || (element.hasAttribute('data-overall-position')
-                        && excludedOverall.has(element.dataset.reportPosition));
+                        && excludedOverall.has(element.dataset.overallPosition));
             });
             restoreOverall.hidden = excludedOverall.size === 0;
             document.querySelectorAll('[data-report-positions]').forEach(element => {
@@ -216,6 +219,9 @@ export const globalStatusScript = `
             if (saved) {
                 if (saved.selectionKey === picker.dataset.selectionKey && saved.overallExcluded === true) {
                     excludedOverall.add(row.dataset.position);
+                }
+                if (saved.selectionKey === picker.dataset.selectionKey && Array.isArray(saved.excludedPlans)) {
+                    saved.excludedPlans.filter(key => typeof key === 'string').forEach(key => excludedOverall.add(key));
                 }
                 // Restaura escolhas apenas para a mesma configuração de Test Plans.
                 // Os dados de instalação continuam disponíveis quando a configuração muda.
@@ -260,7 +266,7 @@ export const globalStatusScript = `
         picker.querySelector('[data-clear-positions]').addEventListener('click', () => selectAll(false));
         document.querySelectorAll('[data-remove-overall]').forEach(button => {
             button.addEventListener('click', () => {
-                const position = button.closest('[data-overall-position]').dataset.reportPosition;
+                const position = button.closest('[data-overall-position]').dataset.overallPosition;
                 excludedOverall.add(position);
                 updateSelection();
                 save();

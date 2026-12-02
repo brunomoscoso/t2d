@@ -1,3 +1,4 @@
+import { logger } from '../utils/logger';
 import { Page } from 'playwright';
 // Lê o total apresentado pelo Jira; null indica que o campo não estava disponível.
 export async function extractTotalTests(page: Page): Promise<number | null> {
@@ -6,7 +7,7 @@ export async function extractTotalTests(page: Page): Promise<number | null> {
   const exists = await locator.isVisible().catch(() => false);
 
   if (!exists) {
-    console.log('⚠️ Total Tests não encontrado.');
+    logger.debug('⚠️ Total Tests não encontrado.');
 
     return null;
   }

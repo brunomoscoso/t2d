@@ -7,6 +7,8 @@ export type CountryTestPlans = { portugal: string; espanha: string };
 export type PositionDefinition = {
   name: string;
   testPlanPrit?: string;
+  testPlanPrits?: string[];
+  planExecutions?: PlanExecutions[];
   executions?: Record<TestType, string[]>;
   testPlans?: CountryTestPlans;
 };
@@ -14,6 +16,12 @@ export type PositionDefinition = {
 export type ResolvedPositionDefinition = PositionDefinition & {
   testPlanPrit: string;
   executions: Record<TestType, string[]>;
+};
+
+export type PlanExecutions = {
+  prit: string;
+  executions: Record<TestType, string[]>;
+  extractionWarnings?: string[];
 };
 
 export type ConfiguredExecution = {
@@ -90,6 +98,8 @@ export type PositionReport = {
   extractionWarnings?: string[];
   position: string;
   testPlanPrit: string;
+  testPlanPrits?: string[];
+  planExecutions?: PlanExecutions[];
   fixVersions?: string[];
   testPlans?: CountryTestPlans;
   reports: Report[];

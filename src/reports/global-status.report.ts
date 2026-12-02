@@ -1,6 +1,6 @@
 import type { PositionReport } from '../types/report.types';
 import { escapeHtml } from '../utils/html.utils';
-import { getPositionReportKey } from '../utils/position.utils';
+import { getPositionReportKey, getPositionPlanPrits } from '../utils/position.utils';
 import { sortReportPositions } from './position-order.report';
 
 function getDefaultSelection(positions: PositionReport[]): Set<string> {
@@ -8,7 +8,7 @@ function getDefaultSelection(positions: PositionReport[]): Set<string> {
     positions
       .filter(
         (position) =>
-          position.testPlanPrit.trim() ||
+          getPositionPlanPrits(position).length ||
           Object.values(position.testPlans ?? {}).some((prit) => prit.trim()),
       )
       .map((position) => position.position),
@@ -21,6 +21,7 @@ export function createPositionPicker(positions: PositionReport[]): string {
     positions.map((position) => [
       position.position,
       position.testPlanPrit.trim(),
+      position.testPlanPrits,
       position.testPlans,
     ]),
   );

@@ -1,3 +1,4 @@
+import { logger } from '../utils/logger';
 import { errors, Page } from 'playwright';
 
 import { SELECTORS } from '../config/selectors';
@@ -6,7 +7,7 @@ import { ExecutionStatus } from '../types/report.types';
 
 // A ausência da secção não impede a coleta dos demais dados da execução.
 export async function extractExecutionStatuses(page: Page): Promise<ExecutionStatus[]> {
-  console.log('Procurando Overall Execution Status...');
+  logger.debug('Procurando Overall Execution Status...');
 
   const overallStatus = page
     .getByText('Overall Execution Status', {
@@ -21,7 +22,7 @@ export async function extractExecutionStatuses(page: Page): Promise<ExecutionSta
     });
   } catch (error) {
     if (error instanceof errors.TimeoutError) {
-      console.log(
+      logger.debug(
         '⚠️ Nenhum status de testes encontrado: Overall Execution Status não ficou visível após 40 segundos. Continuando a coleta dos demais dados.',
       );
       return [];
@@ -103,7 +104,7 @@ export async function extractExecutionStatuses(page: Page): Promise<ExecutionSta
   }
 
   // Algumas versões do Jira não expõem os seletores do Xray; nesse caso, analisa o texto próximo.
-  console.log('ℹ️ Utilizando fallback de texto.');
+  logger.debug('ℹ️ Utilizando fallback de texto.');
 
   const summaryText = await overallStatus.evaluate((element) => {
     let parent = element.parentElement;

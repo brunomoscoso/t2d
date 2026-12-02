@@ -116,7 +116,7 @@ test('posto somente com Test Plan não acrescenta execuções à coleta', async 
   } as unknown as APIRequestContext;
   const links = await extractReleaseLinks(
     request,
-    { ...getConfiguredReleaseLinks(configured), dashboardPageId: '' },
+    { ...getConfiguredReleaseLinks(configured), dashboardPageId: '', dashboards: [] },
     'https://jira.example',
   );
   assert.deepEqual(requests, ['https://jira.example/rest/api/2/issue/PRIT-100?fields=summary']);

@@ -8,6 +8,12 @@ import type {
 } from '../types/report.types';
 import { normalizePrit } from './prit.utils';
 
+export function getPositionPlanPrits(
+  position: Pick<PositionDefinition, 'testPlanPrit' | 'testPlanPrits'>,
+): string[] {
+  return position.testPlanPrits ?? (position.testPlanPrit ? [position.testPlanPrit] : []);
+}
+
 // Valida antes de qualquer acesso ao Jira; nunca deduplica a configuração.
 export function resolvePositions(
   configured: PositionDefinition[] = POSITIONS,
@@ -21,6 +27,24 @@ export function resolvePositions(
     if (names.has(name.toUpperCase())) errors.push(`Nome de posição repetido: ${name}.`);
     names.add(name.toUpperCase());
     const testPlanPrit = position.testPlanPrit?.trim() ? normalizePrit(position.testPlanPrit) : '';
+    const testPlanPrits = position.testPlanPrits?.map(normalizePrit);
+    if (testPlanPrits && testPlanPrit)
+      errors.push(`${name}: use testPlanPrit ou testPlanPrits, não ambos.`);
+    if (testPlanPrits && new Set(testPlanPrits).size !== testPlanPrits.length)
+      errors.push(`${name}: Test Plan repetido.`);
+    const planExecutions = position.planExecutions?.map((plan) => ({
+      ...plan,
+      prit: normalizePrit(plan.prit),
+      executions: Object.fromEntries(
+        TEST_TYPES.map((type) => [type, plan.executions[type].map(normalizePrit)]),
+      ) as Record<(typeof TEST_TYPES)[number], string[]>,
+    }));
+    if (
+      planExecutions?.some((plan) => !(testPlanPrits ?? [testPlanPrit]).includes(plan.prit)) ||
+      (planExecutions &&
+        new Set(planExecutions.map((plan) => plan.prit)).size !== planExecutions.length)
+    )
+      errors.push(`${name}: associação de execuções a Test Plans inválida.`);
     const executions: ResolvedPositionDefinition['executions'] = {
       smoke: [],
       regression: [],
@@ -30,6 +54,8 @@ export function resolvePositions(
     if (position.testPlans) {
       if (
         testPlanPrit ||
+        testPlanPrits?.length ||
+        planExecutions?.length ||
         Object.values(position.executions ?? {}).some((values) => values.length)
       ) {
         errors.push(`${name}: configure apenas os Test Plans por país, sem execuções.`);
@@ -54,7 +80,9 @@ export function resolvePositions(
       }
     }
     for (const testType of TEST_TYPES) {
-      const values = position.executions?.[testType];
+      const values = planExecutions
+        ? [...new Set(planExecutions.flatMap((plan) => plan.executions[testType]))]
+        : position.executions?.[testType];
       if (values === undefined) {
         executions[testType] = [];
         continue;
@@ -72,12 +100,18 @@ export function resolvePositions(
         return prit;
       });
     }
-    return { name, testPlanPrit, executions };
+    return {
+      name,
+      testPlanPrit,
+      executions,
+      ...(testPlanPrits ? { testPlanPrits } : {}),
+      ...(planExecutions ? { planExecutions } : {}),
+    };
   });
   for (const position of positions) {
     for (const prit of position.testPlans
       ? Object.values(position.testPlans)
-      : [position.testPlanPrit]) {
+      : getPositionPlanPrits(position)) {
       const owner = owners.get(prit);
       if (owner) {
         errors.push(`${prit}: Test Plan de ${position.name} usado como execução em ${owner}.`);
@@ -124,6 +158,7 @@ export function getPositionReportKey(positions: PositionReport[]): string {
     positions.map((position) => ({
       position: position.position,
       testPlanPrit: position.testPlanPrit,
+      testPlanPrits: position.testPlanPrits,
       testPlans: position.testPlans,
       executions: position.reports.map((report) => [report.testType, report.prit]),
     })),

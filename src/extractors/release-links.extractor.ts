@@ -47,10 +47,10 @@ export async function extractReleaseLinks(
         await response.dispose();
       }
     } catch (error) {
-      console.warn(
-        `⚠️ Não foi possível obter o título de ${label}; o link será mantido pelo identificador.`,
-        error instanceof Error ? error.message : String(error),
+      logger.warn(
+        `${label}: título indisponível; ligação mantida pelo PRIT/ID — ${errorSummary(error)}`,
       );
+      logger.debug(error);
       return undefined;
     }
   }
@@ -90,3 +90,4 @@ export async function extractReleaseLinks(
   ]);
   return links;
 }
+import { logger, errorSummary } from '../utils/logger';

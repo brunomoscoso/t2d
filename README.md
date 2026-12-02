@@ -1,5 +1,25 @@
 # Automação de relatórios do Jira
 
+As posições comuns já estão preparadas com `testPlanPrits` em
+`src/config/positions.config.ts`. Edite apenas os PRITs dentro da lista
+(IDs abaixo são exemplos):
+
+```ts
+{
+  name: 'OPT PT',
+  testPlanPrits: ['PRIT-8687', 'PRIT-1234', 'PRIT-5678'],
+},
+```
+
+Use `[]` para nenhum plano, `['PRIT-1234']` para um ou uma lista com vários PRITs.
+Não é necessário trocar o nome do campo. A posição aparece uma vez no seletor; os detalhes
+e as tabelas Overall ficam separados por plano, com o PRIT e as versões extraídas
+das suas execuções. Sem versão recolhida, o plano mostra “Versão não informada”.
+Execuções partilhadas são recolhidas uma vez e apresentadas em cada plano a que
+pertencem. Uma falha de descoberta num plano não invalida os totais dos restantes.
+A atualização `npm run report -- --position "OPT PT"` recolhe todos os planos de OPT PT.
+Posições com um único `testPlanPrit` e a Automação por país continuam compatíveis.
+
 Para incluir defects de vários dashboards, configure a lista em
 `src/config/positions.config.ts`:
 
@@ -26,6 +46,18 @@ As labels genéricas das executions não são recolhidas. Quando a automação t
 o ficheiro `output/email.html` abre automaticamente no navegador padrão.
 
 Esta automação recolhe dados de execuções PRIT e de um dashboard do Jira e gera relatórios por posto e tipo de teste. Os relatórios podem ser consultados no navegador, copiados para e-mail ou usados como ficheiros JSON e texto.
+
+## Logs no terminal
+
+O terminal mostra as etapas da recolha, um resumo por Test Plan, progresso a cada
+cinco execuções, avisos por PRIT e o resultado final. Esperas longas mostram uma
+indicação de atividade a cada 30 segundos sem outras mensagens. Os tempos entre
+colchetes indicam minutos e segundos desde o início.
+
+Os detalhes de seletores, paginação, defeitos individuais e tentativas ficam
+ocultos por padrão. Para diagnóstico, defina `LOG_LEVEL=debug` no `.env`;
+use `LOG_LEVEL=info` para voltar ao modo habitual. Os avisos de recolha continuam
+guardados nos relatórios, independentemente do nível de log.
 
 ## Tecnologias
 

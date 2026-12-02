@@ -5,8 +5,7 @@ import { createOverallResultsSection, overallResultsStyles } from './overall-res
 import { aggregateOverallResults, type OverallResults } from '../utils/overall-results.utils';
 import type { ReleaseLinks } from '../types/report.types';
 import { JIRA_URL } from '../config/jira.config';
-import { TEST_TYPE_LABELS } from '../config/test-types.config';
-import { groupReportsByTestType } from '../utils/groupReports.utils';
+import { createPositionExecutions } from './position-plans.report';
 import { createReleaseLinksSection } from './release-links.report';
 import { createGlobalStatusTable, createPositionPicker } from './global-status.report';
 import { globalStatusScript, globalStatusStyles } from './global-status-editor.report';
@@ -336,15 +335,9 @@ export function createHtmlReport(
   extractionWarnings: string[] = [],
 ): string {
   const positionsHtml = sortReportPositions(positions)
-    .filter((position) => position.reports.length)
+    .filter((position) => position.reports.length || position.testPlanPrits?.length)
     .map((position) => {
-      const reportsHtml = groupReportsByTestType(position)
-        .filter((group) => group.reports.length)
-        .map(
-          (group) =>
-            `<h3>${escapeHtml(TEST_TYPE_LABELS[group.testType])}</h3>${group.reports.map(createReportBlock).join('')}`,
-        )
-        .join('');
+      const reportsHtml = createPositionExecutions(position, createReportBlock);
 
       return `
 
@@ -353,7 +346,7 @@ export function createHtmlReport(
 
                 <div class="position-title">
 
-                    ${escapeHtml(position.position)}
+                    ${escapeHtml(position.position)}${position.fixVersions?.length ? ` — ${escapeHtml(position.fixVersions.join(', '))}` : ''}
 
                 </div>
 

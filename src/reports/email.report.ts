@@ -15,8 +15,7 @@ import { aggregateOverallResults, type OverallResults } from '../utils/overall-r
 import type { ReleaseLinks } from '../types/report.types';
 
 import { JIRA_URL } from '../config/jira.config';
-import { TEST_TYPE_LABELS } from '../config/test-types.config';
-import { groupReportsByTestType } from '../utils/groupReports.utils';
+import { createPositionExecutions } from './position-plans.report';
 
 import { PositionReport, Report } from '../types/report.types';
 
@@ -464,15 +463,9 @@ export function createEmailReport(
   }).format(new Date());
 
   const reportsHtml = sortReportPositions(positions)
-    .filter((position) => position.reports.length)
+    .filter((position) => position.reports.length || position.testPlanPrits?.length)
     .map((position) => {
-      const positionReports = groupReportsByTestType(position)
-        .filter((group) => group.reports.length)
-        .map(
-          (group) =>
-            `<h3 style="font-size:14px;color:#142e57;">${escapeHtml(TEST_TYPE_LABELS[group.testType])}</h3>${group.reports.map(createReportBlock).join('')}`,
-        )
-        .join('');
+      const positionReports = createPositionExecutions(position, createReportBlock);
 
       return `
 
@@ -498,7 +491,7 @@ export function createEmailReport(
                     "
                 >
 
-                    ${escapeHtml(position.position)}
+                    ${escapeHtml(position.position)}${position.fixVersions?.length ? ` — ${escapeHtml(position.fixVersions.join(', '))}` : ''}
 
                 </div>
 

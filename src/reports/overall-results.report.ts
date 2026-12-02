@@ -26,7 +26,7 @@ export function createOverallResultsSection(overall: OverallResults): string {
   const cellStyle =
     'padding:7px 6px;border:1px solid #dce5f0;text-align:center;vertical-align:middle;overflow-wrap:anywhere;';
   const tables = [...overall.plans]
-    .sort((a, b) => comparePositionNames(a.key, b.key))
+    .sort((a, b) => comparePositionNames(a.position ?? a.key, b.position ?? b.key))
     .map((plan, index) => {
       const headers = plan.statuses
         .map((status) => {
@@ -54,7 +54,7 @@ export function createOverallResultsSection(overall: OverallResults): string {
         : plan.countryGroups
           ? ''
           : 'PRIT não configurado';
-      return `<div id="overall-position-${encodeURIComponent(plan.key)}" data-overall-position="${escapeHtml(plan.key)}" data-report-position="${escapeHtml(plan.key)}" style="margin:0 0 20px;">
+      return `<div id="overall-position-${encodeURIComponent(plan.key)}" data-overall-position="${escapeHtml(plan.key)}" data-report-position="${escapeHtml(plan.position ?? plan.key)}" style="margin:0 0 20px;">
       <h3 id="overall-position-title-${index}" style="margin:0 0 10px;font-size:14px;line-height:1.5;color:#142e57;">${escapeHtml(plan.label)}${reference ? ` — ${reference}` : ''}<button type="button" class="remove-overall-table" data-remove-overall data-editor-only aria-label="Remover tabela de resultados de ${escapeHtml(plan.label)}" title="Remover apenas esta tabela de resultados"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7" /></svg></button></h3>
       ${plan.title !== plan.label ? `<p style="font-size:11px;color:#5e6c84;">${escapeHtml(plan.title)}</p>` : ''}
       <div class="report-table-scroll" data-report-scroll tabindex="0" role="region" aria-label="${escapeHtml(plan.label)}; desloque para ver todas as colunas">

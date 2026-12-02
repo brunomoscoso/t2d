@@ -77,11 +77,15 @@ export function writeReports(
 ): string {
   const dashboards = dashboard ? (Array.isArray(dashboard) ? dashboard : [dashboard]) : [];
   const overall = aggregateOverallResults(positions, releaseLinks?.testPlans, configured);
-  for (const warning of new Set(
-    overall.plans.flatMap((plan) => plan.warnings.map((warning) => `${plan.label}: ${warning}`)),
-  )) {
-    console.warn(`⚠️ ${warning}`);
-  }
+  const overallWarnings = [
+    ...new Set(
+      overall.plans.flatMap((plan) => plan.warnings.map((warning) => `${plan.label}: ${warning}`)),
+    ),
+  ];
+  const warnings = [
+    ...new Set([...extractionWarningLines(positions, extractionWarnings), ...overallWarnings]),
+  ];
+  warnings.forEach((warning) => logger.debug(warning));
 
   const outputDirectory = path.join(process.cwd(), 'output');
 
@@ -193,21 +197,12 @@ export function writeReports(
         LOG
         ===================================================== */
 
-  console.log('\n');
-
-  console.log('✅ Relatórios gerados:');
-
-  console.log(path.join(outputDirectory, 'report.json'));
-
-  console.log(path.join(outputDirectory, 'report.txt'));
-
-  console.log(path.join(outputDirectory, 'report.html'));
-
-  console.log(emailPath);
-
-  if (dashboards.length > 0) {
-    console.log(path.join(outputDirectory, 'dashboard.json'));
-  }
+  if (warnings.length)
+    logger.warn(
+      `Relatório gerado com ${warnings.length} avisos de recolha/validação. Consulte os avisos no HTML e os detalhes em output/report.json.`,
+    );
+  else logger.info('Relatório gerado sem avisos de recolha/validação.');
+  logger.info(`Resultado: ${emailPath}`);
 
   return emailPath;
 }
@@ -227,8 +222,10 @@ export function openEmailReport(emailPath: string): void {
     windowsHide: true,
   });
   child.on('error', (error) => {
-    console.warn(`⚠️ Não foi possível abrir o relatório no navegador: ${error.message}`);
+    logger.warn(`Não foi possível abrir o relatório no navegador: ${error.message}`);
   });
   child.unref();
-  console.log(`✅ Relatório aberto no navegador: ${emailPath}`);
+  logger.debug(`Abertura do relatório solicitada: ${emailPath}`);
 }
+import { logger } from '../utils/logger';
+import { extractionWarningLines } from './extraction-warnings.report';

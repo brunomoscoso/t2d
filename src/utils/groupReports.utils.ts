@@ -47,6 +47,8 @@ export function groupReportsByPosition(
     return {
       position: position.name,
       testPlanPrit: position.testPlanPrit,
+      ...(position.testPlanPrits ? { testPlanPrits: position.testPlanPrits } : {}),
+      ...(position.planExecutions ? { planExecutions: position.planExecutions } : {}),
       ...(position.testPlans ? { testPlans: position.testPlans } : {}),
       ...(hasExtractedFixVersions
         ? {
@@ -66,4 +68,24 @@ export function groupReportsByTestType(position: PositionReport) {
     testType,
     reports: position.reports.filter((report) => report.testType === testType),
   }));
+}
+
+// Mantém cada execução no seu plano; uma execução partilhada aparece em cada plano
+// ao qual pertence, mas permanece única nos dados da posição.
+export function splitPositionByPlan(position: PositionReport): PositionReport[] {
+  if (!position.testPlanPrits?.length) return [position];
+  return position.testPlanPrits.map((prit) => {
+    const plan = position.planExecutions?.find((item) => item.prit === prit);
+    const keys = new Set(Object.values(plan?.executions ?? {}).flat());
+    const reports = position.reports.filter((report) => keys.has(report.prit));
+    return {
+      ...position,
+      testPlanPrit: prit,
+      testPlanPrits: undefined,
+      planExecutions: undefined,
+      reports,
+      fixVersions: [...new Set(reports.flatMap((report) => report.fixVersions ?? []))],
+      extractionWarnings: plan?.extractionWarnings,
+    };
+  });
 }

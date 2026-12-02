@@ -1,4 +1,5 @@
-﻿import type { Page } from 'playwright';
+import { logger } from '../utils/logger';
+import type { Page } from 'playwright';
 import { SELECTORS } from '../config/selectors';
 import type { IssueLink } from '../types/report.types';
 
@@ -44,6 +45,6 @@ export async function extractIssueLinks(page: Page): Promise<IssueLink[]> {
       };
     });
   }, SELECTORS);
-  console.log(`Issue Links encontrados: ${results.length}`);
+  logger.debug(`Issue Links encontrados: ${results.length}`);
   return results;
 }

@@ -1,3 +1,4 @@
+import { logger } from '../utils/logger';
 import { Browser, Page, chromium } from 'playwright';
 
 import { JIRA_URL, JIRA_LOGIN_EMAIL } from '../config/jira.config';
@@ -13,7 +14,7 @@ type BrowserSession = {
     ========================================================= */
 
 async function fillMicrosoftEmail(page: Page): Promise<void> {
-  console.log('\nProcurando tela de login...');
+  logger.debug('\nProcurando tela de login...');
 
   /*
    * O campo padrão da Microsoft normalmente é:
@@ -38,9 +39,9 @@ async function fillMicrosoftEmail(page: Page): Promise<void> {
     .catch(() => false);
 
   if (!emailVisible) {
-    console.log('ℹ️ Campo de e-mail não encontrado.');
+    logger.debug('ℹ️ Campo de e-mail não encontrado.');
 
-    console.log('O Jira pode já estar autenticado ou a página de login pode ser diferente.');
+    logger.debug('O Jira pode já estar autenticado ou a página de login pode ser diferente.');
 
     return;
   }
@@ -51,7 +52,7 @@ async function fillMicrosoftEmail(page: Page): Promise<void> {
 
   await emailInput.fill(JIRA_LOGIN_EMAIL);
 
-  console.log(`✅ E-mail preenchido: ${JIRA_LOGIN_EMAIL}`);
+  logger.debug('E-mail de autenticação preenchido.');
 
   /*
    * Botão padrão da Microsoft:
@@ -72,14 +73,14 @@ async function fillMicrosoftEmail(page: Page): Promise<void> {
   const buttonVisible = await submitButton.isVisible().catch(() => false);
 
   if (!buttonVisible) {
-    console.log('⚠️ Botão para continuar não encontrado.');
+    logger.debug('⚠️ Botão para continuar não encontrado.');
 
     return;
   }
 
   await submitButton.click();
 
-  console.log('✅ Login iniciado.');
+  logger.debug('✅ Login iniciado.');
 }
 
 /* =========================================================
@@ -102,7 +103,7 @@ export async function createBrowserSession(firstPrit: string): Promise<BrowserSe
 
   const page = await context.newPage();
 
-  console.log('\nAbrindo Jira...');
+  logger.info('Autenticação: a abrir o Jira.');
 
   await page.goto(`${JIRA_URL}/browse/${firstPrit}`, {
     waitUntil: 'domcontentloaded',
@@ -125,11 +126,19 @@ export async function createBrowserSession(firstPrit: string): Promise<BrowserSe
 
   await fillMicrosoftEmail(page);
 
-  console.log('\n');
+  logger.debug('\n');
 
-  console.log('Conclua agora a autenticação corporativa / MFA / Authenticator.');
+  if (
+    !(await page
+      .locator(SELECTORS.title)
+      .isVisible()
+      .catch(() => false))
+  )
+    logger.info(
+      'Ação necessária: conclua o login/MFA no navegador. A recolha inicia automaticamente.',
+    );
 
-  console.log('Aguardando o Jira carregar para iniciar a recolha automaticamente...');
+  logger.debug('Aguardando o Jira carregar para iniciar a recolha automaticamente...');
 
   try {
     const issueUrl = new URL(`${JIRA_URL}/browse/${firstPrit}`);
@@ -146,7 +155,7 @@ export async function createBrowserSession(firstPrit: string): Promise<BrowserSe
     );
   }
 
-  console.log('✅ Jira carregado. A iniciar a recolha automaticamente.');
+  logger.info('Autenticação confirmada.');
 
   if (!browser.isConnected() || contextClosed) {
     throw new Error(

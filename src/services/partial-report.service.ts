@@ -7,7 +7,7 @@ import type {
   ReleaseLinks,
 } from '../types/report.types';
 import { TEST_TYPES } from '../config/test-types.config';
-import { getConfiguredExecutions } from '../utils/position.utils';
+import { getConfiguredExecutions, getPositionPlanPrits } from '../utils/position.utils';
 
 export function parseReportArguments(args: string[]): { position?: string; list?: boolean } {
   if (!args.length) return {};
@@ -53,6 +53,12 @@ export function loadPreviousReport(
         !Array.isArray(position.reports)
       )
         throw new Error('Posição inválida.');
+      if (
+        position.testPlanPrits !== undefined &&
+        (!Array.isArray(position.testPlanPrits) ||
+          position.testPlanPrits.some((prit: unknown) => typeof prit !== 'string'))
+      )
+        throw new Error('Lista de Test Plans inválida.');
       for (const report of position.reports) {
         if (
           typeof report.prit !== 'string' ||
@@ -116,6 +122,8 @@ export function definitionsFromReports(positions: PositionReport[]): PositionDef
   return positions.map((position) => ({
     name: position.position,
     testPlanPrit: position.testPlanPrit,
+    ...(position.testPlanPrits ? { testPlanPrits: position.testPlanPrits } : {}),
+    ...(position.planExecutions ? { planExecutions: position.planExecutions } : {}),
     ...(position.testPlans
       ? { testPlans: position.testPlans }
       : {
@@ -150,8 +158,10 @@ export function validatePreviousPositions(
     if (
       !saved ||
       saved.testPlanPrit !== (definition.testPlanPrit ?? '') ||
+      JSON.stringify(getPositionPlanPrits(saved)) !==
+        JSON.stringify(getPositionPlanPrits(definition)) ||
       JSON.stringify(saved.testPlans) !== JSON.stringify(definition.testPlans) ||
-      (!definition.testPlanPrit &&
+      (!getPositionPlanPrits(definition).length &&
         JSON.stringify(getConfiguredExecutions([definition])) !==
           JSON.stringify(getConfiguredExecutions(definitionsFromReports([saved]))))
     ) {

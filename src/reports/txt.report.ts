@@ -2,6 +2,7 @@ import { PositionReport } from '../types/report.types';
 import { JIRA_URL } from '../config/jira.config';
 import { TEST_TYPE_LABELS } from '../config/test-types.config';
 import { extractionWarningLines } from './extraction-warnings.report';
+import { splitPositionByPlan } from '../utils/groupReports.utils';
 
 export function createTxtReport(
   positions: PositionReport[],
@@ -12,11 +13,10 @@ export function createTxtReport(
     ? `RELATÓRIO PARCIAL — DADOS NÃO EXTRAÍDOS OU NÃO CONFIRMADOS\n${warnings.join('\n')}\n\n`
     : '';
 
-  for (const position of positions) {
-    if (!position.reports.length) continue;
+  for (const position of positions.flatMap(splitPositionByPlan)) {
     txt += '==================================================\n';
 
-    txt += `${position.position}\n`;
+    txt += `${position.position}${position.fixVersions?.length ? ' — ' + position.fixVersions.join(', ') : ''}\n`;
     if (!position.testPlans)
       txt += `Test Plan: ${position.testPlanPrit ? `${position.testPlanPrit} — ${JIRA_URL}/browse/${position.testPlanPrit}` : 'Não informado'}\n`;
 

@@ -1,5 +1,6 @@
 import type { Page } from 'playwright';
 import { setTimeout as delay } from 'node:timers/promises';
+import { logger, errorSummary, withActivity, withProgress } from './utils/logger';
 
 import { DASHBOARD_PAGE_IDS } from './config/positions.config';
 
@@ -7,6 +8,7 @@ import type {
   DashboardData,
   ExecutionData,
   PositionDefinition,
+  PlanExecutions,
   TestType,
 } from './types/report.types';
 
@@ -23,7 +25,11 @@ import { extractDashboard } from './extractors/dashboard.extractor';
 import { extractReleaseLinks } from './extractors/release-links.extractor';
 
 import { groupReportsByPosition } from './utils/groupReports.utils';
-import { getConfiguredExecutions, resolvePositions } from './utils/position.utils';
+import {
+  getConfiguredExecutions,
+  getPositionPlanPrits,
+  resolvePositions,
+} from './utils/position.utils';
 import { getConfiguredReleaseLinks } from './utils/release-links.utils';
 
 import { openEmailReport, writeReports } from './reports/report.writer';
@@ -50,7 +56,7 @@ async function extractPritWithRetry(page: Page, prit: string): Promise<Execution
       lastError = new Error('Alguns campos não foram extraídos ou confirmados.');
     } catch (error) {
       lastError = error;
-      console.error(
+      logger.debug(
         `⚠️ Falha ao extrair ${prit} (tentativa ${attempt}/${MAX_PRIT_ATTEMPTS}).`,
         error,
       );
@@ -85,16 +91,18 @@ async function main() {
     : undefined;
   if (previous && selected) {
     validatePreviousPositions(previous.positions, configuredPositions, selected.name);
-    console.log(
+    logger.info(
       `A atualizar apenas ${selected.name}. Restantes posições e dashboards: dados da extração anterior.`,
     );
   }
   const positionsToExtract = selected ? resolvePositions([selected]) : configuredPositions;
   const planPositions = positionsToExtract.filter(
-    (position) => !position.testPlans && position.testPlanPrit,
+    (position) => !position.testPlans && getPositionPlanPrits(position).length,
   );
   const configuredExecutions = getConfiguredExecutions(positionsToExtract);
-  const firstPrit = planPositions[0]?.testPlanPrit ?? configuredExecutions[0]?.prit;
+  const firstPrit =
+    (planPositions[0] && getPositionPlanPrits(planPositions[0])[0]) ||
+    configuredExecutions[0]?.prit;
   if (!firstPrit) {
     throw new Error(
       `${selected ? selected.name + ': ' : ''}Nenhum Test Plan ou PRIT de execução configurado em POSITIONS (positions.config.ts). Nenhum relatório novo foi gerado.`,
@@ -107,9 +115,14 @@ async function main() {
   }
 
   let session;
+  logger.info(
+    `Recolha ${selected ? 'de ' + selected.name : 'completa'}: ${positionsToExtract.length} posições; ${planPositions.reduce((sum, position) => sum + getPositionPlanPrits(position).length, 0)} planos para descoberta; ${previous ? 0 : dashboardIds.length} dashboards.`,
+  );
   try {
-    session = await createBrowserSession(firstPrit);
+    session = await withActivity('Autenticação no Jira', () => createBrowserSession(firstPrit));
   } catch (error) {
+    logger.error(`Recolha não iniciada: ${errorSummary(error)}`);
+    logger.debug(error);
     const message = `Recolha não iniciada: ${error instanceof Error ? error.message : String(error)}`;
     const unavailable = groupReportsByPosition(
       getConfiguredExecutions(positionsToExtract).map((execution) =>
@@ -137,35 +150,56 @@ async function main() {
   const runWarnings: string[] = previous?.extractionWarnings ?? [];
 
   try {
-    const executionsByPlan = new Map<string, Record<TestType, string[]>>();
+    logger.info('Test Plans: a identificar execuções por posição.');
+    const executionsByPlan = new Map<string, PlanExecutions[]>();
     for (const position of planPositions) {
-      let discovered;
-      try {
-        discovered = await extractTestPlanExecutions(page, position.testPlanPrit);
-      } catch (error) {
-        discoveryWarnings.set(position.name, [
-          `${position.testPlanPrit}: execuções não descobertas. ${error instanceof Error ? error.message : String(error)}`,
-        ]);
-        continue;
-      }
-      const executions: Record<TestType, string[]> = {
-        smoke: [],
-        regression: [],
-        certification: [],
-        defectFixing: [],
-      };
-      for (const execution of discovered) {
-        executions[execution.testType].push(execution.prit);
-        console.log(
-          `✅ Execução descoberta: ${execution.prit} | ${execution.title} → ${position.name} / ${execution.testType}`,
+      const plans: PlanExecutions[] = [];
+      executionsByPlan.set(position.name, plans);
+      for (const planPrit of getPositionPlanPrits(position)) {
+        const plan: PlanExecutions = {
+          prit: planPrit,
+          executions: { smoke: [], regression: [], certification: [], defectFixing: [] },
+        };
+        plans.push(plan);
+        let discovered;
+        try {
+          discovered = await withActivity(`${position.name} / ${planPrit}`, () =>
+            extractTestPlanExecutions(page, planPrit),
+          );
+        } catch (error) {
+          logger.warn(`${position.name} / ${planPrit}: descoberta falhou — ${errorSummary(error)}`);
+          logger.debug(error);
+          plan.extractionWarnings = [
+            `${planPrit}: execuções não descobertas. ${error instanceof Error ? error.message : String(error)}`,
+          ];
+          discoveryWarnings.set(position.name, [
+            ...(discoveryWarnings.get(position.name) ?? []),
+            ...plan.extractionWarnings,
+          ]);
+          continue;
+        }
+        const executions: Record<TestType, string[]> = {
+          smoke: [],
+          regression: [],
+          certification: [],
+          defectFixing: [],
+        };
+        for (const execution of discovered) {
+          executions[execution.testType].push(execution.prit);
+          logger.debug(
+            `✅ Execução descoberta: ${execution.prit} | ${execution.title} → ${position.name} / ${execution.testType}`,
+          );
+        }
+        plan.executions = executions;
+        logger.info(
+          `${position.name} / ${planPrit}: ${discovered.length} execuções identificadas.`,
         );
       }
-      executionsByPlan.set(position.name, executions);
     }
 
     const dynamicPositions: PositionDefinition[] = positionsToExtract.map((position) => {
       const discovered = executionsByPlan.get(position.name);
-      return discovered ? { ...position, executions: discovered } : position;
+      return discovered ? { ...position, planExecutions: discovered } : position;
     });
     const executions = getConfiguredExecutions(dynamicPositions);
     if (executions.length === 0 && !discoveryWarnings.size) {
@@ -175,25 +209,36 @@ async function main() {
     }
 
     const started = performance.now();
-    const reports = await collectWithPages(
-      page.context(),
-      executions,
-      async (workerPage, execution) => {
-        const report = await extractPritWithRetry(workerPage, execution.prit);
-        console.log(
-          `${report.extractionWarnings?.length ? '⚠️ Parcial' : '✅'} ${execution.prit} → ${execution.position} / ${execution.testType}`,
-        );
-        return report;
-      },
-      2,
-      (execution, error) =>
-        unavailableExecution(
-          execution.prit,
-          `Página de recolha indisponível: ${error instanceof Error ? error.message : String(error)}`,
-        ),
+    const reports = await withProgress('Execuções recolhidas', executions.length, (done) =>
+      collectWithPages(
+        page.context(),
+        executions,
+        async (workerPage, execution) => {
+          const report = await extractPritWithRetry(workerPage, execution.prit);
+          if (report.extractionWarnings?.length)
+            logger.warn(
+              `${execution.position} / ${execution.prit}: recolha parcial (${[...new Set(report.extractionWarnings.map((warning) => warning.field))].join(', ')}). Detalhes no relatório.`,
+            );
+          done();
+          return report;
+        },
+        2,
+        (execution, error) => {
+          logger.warn(
+            `${execution.position} / ${execution.prit}: não recolhida — ${errorSummary(error)}`,
+          );
+          logger.debug(error);
+          done();
+          return unavailableExecution(
+            execution.prit,
+            `Página de recolha indisponível: ${error instanceof Error ? error.message : String(error)}`,
+          );
+        },
+      ),
     );
-    console.log(
-      `Recolha de ${reports.length} PRITs em ${((performance.now() - started) / 1000).toFixed(1)} s (até 2 páginas).`,
+    const partialCount = reports.filter((report) => report.extractionWarnings?.length).length;
+    logger.info(
+      `Execuções: ${reports.length - partialCount} confirmadas; ${partialCount} parciais/indisponíveis; ${((performance.now() - started) / 1000).toFixed(0)} s.`,
     );
 
     const extractedPositions = groupReportsByPosition(reports, dynamicPositions);
@@ -206,7 +251,10 @@ async function main() {
     // Os links enriquecem os títulos; os planos por país também são fontes da coleta de Automação.
     const linksToExtract = getConfiguredReleaseLinks(positionsToExtract);
     if (previous) linksToExtract.dashboards = [];
-    const extractedLinks = await extractReleaseLinks(page.request, linksToExtract);
+    logger.info('Relatório: a obter títulos e ligações dos planos.');
+    const extractedLinks = await withActivity('Ligações dos planos', () =>
+      extractReleaseLinks(page.request, linksToExtract),
+    );
     const releaseLinks =
       previous && selected
         ? {
@@ -228,16 +276,25 @@ async function main() {
         dashboardPage = await page.context().newPage();
         for (const dashboardId of dashboardIds) {
           try {
-            dashboards.push(await extractDashboard(dashboardPage, dashboardId));
-            console.log(`✅ Dashboard ${dashboardId} extraído`);
+            logger.info(`Dashboard ${dashboardId}: a recolher defeitos.`);
+            const dashboard = await withActivity(`Dashboard ${dashboardId}`, () =>
+              extractDashboard(dashboardPage!, dashboardId),
+            );
+            dashboards.push(dashboard);
+            logger.info(
+              `Dashboard ${dashboardId}: ${dashboard.defects.length} defeitos recolhidos.`,
+            );
           } catch (error) {
-            console.error(`❌ Não foi possível extrair o Dashboard ${dashboardId}.`, error);
+            logger.warn(`Dashboard ${dashboardId}: não recolhido — ${errorSummary(error)}`);
+            logger.debug(error);
             runWarnings.push(
               `Dashboard ${dashboardId}: não extraído. ${error instanceof Error ? error.message : String(error)}`,
             );
           }
         }
       } catch (error) {
+        logger.warn(`Dashboards indisponíveis: ${errorSummary(error)}`);
+        logger.debug(error);
         runWarnings.push(
           `Dashboards ${dashboardIds.join(', ')} não extraídos: ${error instanceof Error ? error.message : String(error)}`,
         );
@@ -261,7 +318,7 @@ async function main() {
 }
 
 main().catch((error: unknown) => {
-  console.error('❌ Erro fatal na execução:');
-  console.error(error);
+  logger.error(`Execução interrompida: ${errorSummary(error)}`);
+  logger.debug(error);
   process.exit(1);
 });

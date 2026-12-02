@@ -2,6 +2,7 @@ import { POSITIONS } from '../config/positions.config';
 import { TEST_TYPES, TEST_TYPE_LABELS } from '../config/test-types.config';
 import type {
   PositionDefinition,
+  ResolvedPositionDefinition,
   PositionReport,
   TestPlanLink,
   ReportGroup,
@@ -18,6 +19,7 @@ export type OverallTypeResults = {
   available: boolean;
 };
 export type OverallPlanResults = {
+  position?: string;
   key: string;
   prit: string;
   label: string;
@@ -59,10 +61,36 @@ export function aggregateOverallResults(
   const reports = new Map(
     grouped.flatMap((position) => position.reports).map((report) => [report.prit, report]),
   );
-  const plans = definitions.map((position): OverallPlanResults => {
+  const planDefinitions = definitions.flatMap<
+    ResolvedPositionDefinition & { planWarnings?: string[]; separatePlan: boolean }
+  >((position) =>
+    position.testPlanPrits?.length
+      ? position.testPlanPrits.map((prit) => {
+          const plan = position.planExecutions?.find((item) => item.prit === prit);
+          return {
+            ...position,
+            testPlanPrit: prit,
+            testPlanPrits: undefined,
+            planExecutions: undefined,
+            executions: plan?.executions ?? {
+              smoke: [],
+              regression: [],
+              certification: [],
+              defectFixing: [],
+            },
+            planWarnings:
+              plan?.extractionWarnings ?? (plan ? [] : ['Execuções do Test Plan não descobertas.']),
+            separatePlan: true,
+          };
+        })
+      : [{ ...position, planWarnings: undefined, separatePlan: false }],
+  );
+  const plans = planDefinitions.map((position): OverallPlanResults => {
     const warnings: string[] = [];
     const discoveryWarnings =
-      positions.find((item) => item.position === position.name)?.extractionWarnings ?? [];
+      position.planWarnings ??
+      positions.find((item) => item.position === position.name)?.extractionWarnings ??
+      [];
     warnings.push(...discoveryWarnings);
     const statuses = new Set<string>(position.testPlans ? [] : standardStatuses);
     const sources = getConfiguredExecutions([position]);
@@ -129,11 +157,17 @@ export function aggregateOverallResults(
     const title = links.find(
       (link) => link.position === position.name && link.prit === position.testPlanPrit,
     )?.title;
+    const versions = [
+      ...new Set(sources.flatMap((source) => reports.get(source.prit)?.fixVersions ?? [])),
+    ];
     return {
+      position: position.name,
       countryGroups: !!position.testPlans,
-      key: position.name,
+      key: position.separatePlan ? `${position.name}:${position.testPlanPrit}` : position.name,
       prit: position.testPlanPrit,
-      label: position.name,
+      label: position.separatePlan
+        ? `${position.name} — ${versions.join(', ') || 'Versão não informada'}`
+        : position.name,
       title: title?.trim() || position.name,
       statuses: [
         ...standardStatuses.filter((status) => statuses.has(status)),
