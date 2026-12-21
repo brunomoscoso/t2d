@@ -5,6 +5,7 @@ export const globalStatusStyles = `
     [data-report-positions][hidden],
     [data-position-section][hidden] { display: none !important; }
     .global-position-picker {
+        position: relative;
         min-width: 0;
         margin: 0 0 18px;
         padding: 18px 16px;
@@ -13,7 +14,21 @@ export const globalStatusStyles = `
         background: #ffffff;
         box-shadow: 0 6px 20px #172b4d08;
     }
-    .global-position-picker legend { padding: 0 6px; font-weight: bold; color: #0747a6; }
+    .global-position-picker legend { display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;box-sizing:border-box;padding:0 6px;font-weight:bold;color:#0747a6; }
+    .global-position-collapse {
+        position: static;
+        flex-shrink: 0;
+        white-space: nowrap;
+        min-height: 28px;
+        padding: 4px 7px;
+        border: 1px solid #b8c9e2;
+        border-radius: 6px;
+        background: #ffffff;
+        color: #0052cc;
+        font: inherit;
+        cursor: pointer;
+    }
+    .global-position-collapse:hover { background: #eaf2ff; }
     .global-position-picker p { margin: 0 0 12px; color: #5e6c84; font-size: 11px; line-height: 1.5; }
     .global-position-options {
         display: grid;
@@ -54,6 +69,7 @@ export const globalStatusStyles = `
     #global-position-count {
         display: block;
         width: 100%;
+        margin-top: 12px;
         padding-top: 12px;
         border-top: 1px solid #e1e9f4;
         color: #0747a6;
@@ -104,6 +120,10 @@ export const globalStatusScript = `
 
         const picker = document.getElementById('position-picker-section');
         const rows = Array.from(table.querySelectorAll('[data-global-status-row]'));
+        document.querySelector('[data-restore-global-status]')?.addEventListener('click', () => {
+            rows.forEach(row => table.tBodies[0].appendChild(row));
+            updateSelection();
+        });
         const toggles = new Map(Array.from(picker.querySelectorAll('[data-position-toggle]'))
             .map(toggle => [toggle.value, toggle]));
         const excludedOverall = new Set();
@@ -155,9 +175,10 @@ export const globalStatusScript = `
             try {
                 const rowsByPosition = new Map(savedRows
                     .filter(row => row && typeof row.position === 'string')
-                    .map(row => [row.position, row]));
-                rows.forEach(row => rowsByPosition.set(row.dataset.position, {
+                    .map(row => [JSON.stringify([row.position, row.versionKey ?? null]), row]));
+                rows.forEach(row => rowsByPosition.set(JSON.stringify([row.dataset.position, row.dataset.installationKey ?? '']), {
                     position: row.dataset.position,
+                    versionKey: row.dataset.installationKey ?? '',
                     selected: toggles.get(row.dataset.position).checked,
                     selectionVersion: 3,
                     selectionKey: picker.dataset.selectionKey,
@@ -201,7 +222,7 @@ export const globalStatusScript = `
                 const visible = section.querySelector(
                     '[data-report-position]:not([hidden]), [data-report-positions]:not([hidden]), [data-position-independent]'
                 );
-                section.hidden = !visible;
+                section.hidden = !visible && !(section.id === 'global-status-section' && selected.size);
             });
             const count = selected.size;
             document.getElementById('global-position-count').textContent = count === 1
@@ -214,7 +235,9 @@ export const globalStatusScript = `
             const installation = row.querySelector('[data-installation-select]');
             const installationVersion = row.querySelector('[data-installation-version]');
             const installationDot = row.querySelector('[data-installation-dot]');
-            const saved = savedRows.find(item => item && item.position === row.dataset.position);
+            const saved = savedRows.find(item => item && item.position === row.dataset.position
+                && item.versionKey === (row.dataset.installationKey ?? ''))
+                ?? savedRows.find(item => item && item.position === row.dataset.position && item.versionKey === undefined);
 
             if (saved) {
                 if (saved.selectionKey === picker.dataset.selectionKey && saved.overallExcluded === true) {
@@ -264,6 +287,17 @@ export const globalStatusScript = `
 
         picker.querySelector('[data-select-all-positions]').addEventListener('click', () => selectAll(true));
         picker.querySelector('[data-clear-positions]').addEventListener('click', () => selectAll(false));
+        const pickerContent = picker.querySelector('#global-position-content');
+        const pickerToggle = picker.querySelector('[data-toggle-position-picker]');
+        function setPickerCollapsed(collapsed) {
+            pickerContent.hidden = collapsed;
+            pickerToggle.setAttribute('aria-expanded', String(!collapsed));
+            pickerToggle.textContent = collapsed ? 'Expandir' : 'Minimizar';
+        }
+        setPickerCollapsed(window.matchMedia('(max-width: 1099px)').matches);
+        pickerToggle.addEventListener('click', () => {
+            setPickerCollapsed(!pickerContent.hidden);
+        });
         document.querySelectorAll('[data-remove-overall]').forEach(button => {
             button.addEventListener('click', () => {
                 const position = button.closest('[data-overall-position]').dataset.overallPosition;

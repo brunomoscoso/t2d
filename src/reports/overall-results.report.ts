@@ -25,8 +25,19 @@ function renderWarnings(warnings: string[]): string {
 export function createOverallResultsSection(overall: OverallResults): string {
   const cellStyle =
     'padding:7px 6px;border:1px solid #dce5f0;text-align:center;vertical-align:middle;overflow-wrap:anywhere;';
+  const versionOf = (plan: OverallResults['plans'][number]) => {
+    const pattern = /(?:^|[^\w.])v?(\d+(?:\.\d+)+)(?![\w.])/i;
+    return plan.label.match(pattern)?.[1] ?? plan.title.match(pattern)?.[1] ?? '';
+  };
   const tables = [...overall.plans]
-    .sort((a, b) => comparePositionNames(a.position ?? a.key, b.position ?? b.key))
+    .sort((a, b) => {
+      const first = versionOf(a);
+      const second = versionOf(b);
+      const byVersion =
+        first === second ? 0 : !first ? 1 : !second ? -1
+          : first.localeCompare(second, 'pt', { numeric: true });
+      return byVersion || comparePositionNames(a.position ?? a.key, b.position ?? b.key);
+    })
     .map((plan, index) => {
       const headers = plan.statuses
         .map((status) => {

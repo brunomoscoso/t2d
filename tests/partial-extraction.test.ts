@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import fs from 'node:fs';
+import { chromium } from 'playwright';
 import type { APIRequestContext, APIResponse } from 'playwright';
 import {
   collectExecutionFields,
@@ -34,6 +36,49 @@ const definitions: PositionDefinition[] = [
     executions: { smoke: ['PRIT-1'], regression: [], certification: [], defectFixing: [] },
   },
 ];
+
+test('aviso de extração fica no relatório e download, mas não na cópia para email', async () => {
+  const positions = groupReportsByPosition([complete], definitions);
+  const overall = aggregateOverallResults(positions, [], definitions);
+  const browser = await chromium.launch({
+    channel: process.platform === 'win32' ? 'msedge' : undefined,
+    headless: true,
+  });
+  try {
+    const page = await browser.newPage();
+    await page.setContent(
+      createEmailReport(positions, undefined, overall, ['Aviso exclusivo de recolha']),
+    );
+    assert.equal(await page.locator('[data-extraction-warnings]').isVisible(), true);
+    await page.evaluate(() => {
+      document.execCommand = () => {
+        const clipboardData = new DataTransfer();
+        document.dispatchEvent(
+          new ClipboardEvent('copy', { clipboardData, bubbles: true, cancelable: true }),
+        );
+        (window as any).copied = [
+          clipboardData.getData('text/html'),
+          clipboardData.getData('text/plain'),
+        ];
+        return true;
+      };
+    });
+    await page.locator('#copy-email-button').click();
+    const copied = await page.evaluate(() => (window as any).copied as string[]);
+    for (const content of copied) {
+      assert.ok(content.includes('Smoke'));
+      assert.ok(!content.includes('Aviso exclusivo de recolha'));
+      assert.ok(!content.includes('Relatório parcial'));
+    }
+    assert.equal(await page.locator('[data-extraction-warnings]').isVisible(), true);
+    const downloading = page.waitForEvent('download');
+    await page.locator('#download-report-button').click();
+    const download = await downloading;
+    assert.match(fs.readFileSync((await download.path())!, 'utf8'), /Aviso exclusivo de recolha/);
+  } finally {
+    await browser.close();
+  }
+});
 
 test('campos com falha são identificados sem perder os campos extraídos', async () => {
   const partial = await collectExecutionFields('PRIT-1', {

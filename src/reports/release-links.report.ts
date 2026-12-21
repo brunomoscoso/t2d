@@ -8,6 +8,8 @@ export function createReleaseLinksSection(
   links: ReleaseLinks = getConfiguredReleaseLinks(),
 ): string {
   const baseUrl = JIRA_URL.replace(/\/+$/, '');
+  const versionOf = (title = '') =>
+    title.match(/(?:^|[^\w.])v?(\d+(?:\.\d+)+)(?![\w.])/i)?.[1] ?? '';
 
   function row(
     label: string,
@@ -29,39 +31,55 @@ export function createReleaseLinksSection(
     </tr>`;
   }
 
-  const rows = links.testPlans.map((plan, index) => {
-    const label = `Test Plan — ${plan.label ?? plan.position}`;
-    const prit = plan.prit.trim() ? normalizePrit(plan.prit) : '';
-    const position = plan.position;
-    if (!prit) return row(label, '', '', index, position);
-    const title = plan.title?.trim();
-    return row(
-      label,
-      `${baseUrl}/browse/${encodeURIComponent(prit)}`,
-      title ? `[${prit}] ${title}` : `[${prit}]`,
-      index,
-      position,
-    );
-  });
+  const entries = links.testPlans.map((plan) => ({
+    version: versionOf(plan.title),
+    render: (index: number) => {
+      const label = `Test Plan — ${plan.label ?? plan.position}`;
+      const prit = plan.prit.trim() ? normalizePrit(plan.prit) : '';
+      const position = plan.position;
+      if (!prit) return row(label, '', '', index, position);
+      const title = plan.title?.trim();
+      return row(
+        label,
+        `${baseUrl}/browse/${encodeURIComponent(prit)}`,
+        title ? `[${prit}] ${title}` : `[${prit}]`,
+        index,
+        position,
+      );
+    },
+  }));
 
   const dashboards = links.dashboards ?? [
     { pageId: links.dashboardPageId ?? '', title: links.dashboardTitle },
   ];
   for (const dashboard of dashboards) {
     const dashboardPageId = dashboard.pageId.trim();
-    rows.push(
-      row(
-        'Dashboard da release',
-        dashboardPageId
-          ? `${baseUrl}/secure/Dashboard.jspa?selectPageId=${encodeURIComponent(dashboardPageId)}`
-          : '',
-        dashboard.title?.trim() || `Dashboard ${dashboardPageId}`,
-        rows.length,
-        undefined,
-        dashboardPageId,
-      ),
-    );
+    entries.push({
+      version: versionOf(dashboard.title),
+      render: (index: number) =>
+        row(
+          'Dashboard da release',
+          dashboardPageId
+            ? `${baseUrl}/secure/Dashboard.jspa?selectPageId=${encodeURIComponent(dashboardPageId)}`
+            : '',
+          dashboard.title?.trim() || `Dashboard ${dashboardPageId}`,
+          index,
+          undefined,
+          dashboardPageId,
+        ),
+    });
   }
+  const rows = entries
+    .sort((a, b) =>
+      a.version === b.version
+        ? 0
+        : !a.version
+          ? 1
+          : !b.version
+            ? -1
+            : a.version.localeCompare(b.version, 'pt', { numeric: true }),
+    )
+    .map((entry, index) => entry.render(index));
 
   return `<section id="release-links-section" data-position-section aria-labelledby="release-links-title" style="margin:0 0 20px;font-family:Arial,Helvetica,sans-serif;color:#172b4d;">
     <h2 id="release-links-title" style="margin:0 0 10px;font-size:14px;line-height:1.3;color:#142e57;">Links da Release</h2>

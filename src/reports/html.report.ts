@@ -1,3 +1,4 @@
+import { reportLayoutStyles } from './report-layout.report';
 import { createDnrSection, dnrStyles, dnrScript } from './dnr.report';
 import { createExtractionWarningsSection } from './extraction-warnings.report';
 import { sortReportPositions, positionOrderScript } from './position-order.report';
@@ -888,6 +889,7 @@ export function createHtmlReport(
     </style>
 
 
+    <style id="report-layout-styles">${reportLayoutStyles}</style>
     </head>
 
 

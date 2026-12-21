@@ -1,22 +1,19 @@
 import type { PositionDefinition } from '../types/report.types';
-// Adicione os IDs dos dashboards que devem aparecer no relatório.
-export const DASHBOARD_PAGE_IDS: string[] = ['24360', '24701'];
+
+export const DASHBOARD_PAGE_IDS: string[] = ['25104'];
 
 export const POSITIONS: PositionDefinition[] = [
-  // Edite apenas os PRITs dentro de cada lista; não é necessário mudar o campo.
-  // Sem plano: [] | Um plano: ['PRIT-1234'] | Vários: ['PRIT-1234', 'PRIT-5678'].
-  // Cada plano será apresentado separadamente, com as versões extraídas.
   {
     name: 'COCO PT',
-    testPlanPrits: ['PRIT-8419'],
+    testPlanPrits: ['PRIT-8945', 'PRIT-8752'],
   },
   {
     name: 'COCO SP',
-    testPlanPrits: ['PRIT-8424'],
+    testPlanPrits: ['PRIT-8948', 'PRIT-8756'],
   },
   {
     name: 'OPT PT',
-    testPlanPrits: ['PRIT-8687', 'PRIT-8776'],
+    testPlanPrits: ['PRIT-8849'],
   },
   {
     name: 'OPT SP',
@@ -24,23 +21,23 @@ export const POSITIONS: PositionDefinition[] = [
   },
   {
     name: 'Tangerina',
-    testPlanPrits: ['PRIT-8428'],
+    testPlanPrits: ['PRIT-8946', 'PRIT-8753'],
   },
   {
     name: 'Olivais',
-    testPlanPrits: ['PRIT-8645'],
+    testPlanPrits: [],
   },
   {
     name: 'Badajoz',
-    testPlanPrits: ['PRIT-8642'],
+    testPlanPrits: [],
   },
   {
     name: 'Reseller',
-    testPlanPrits: ['PRIT-8437'],
+    testPlanPrits: ['PRIT-8949', 'PRIT-8757'],
   },
   {
     name: 'Las Rosas',
-    testPlanPrits: ['PRIT-8644'],
+    testPlanPrits: [],
   },
   {
     name: 'Cyber SP',
@@ -52,11 +49,11 @@ export const POSITIONS: PositionDefinition[] = [
   },
   {
     name: 'Marinas',
-    testPlanPrits: ['PRIT-8433'],
+    testPlanPrits: ['PRIT-8754'],
   },
   {
     name: 'Arco do Cego',
-    testPlanPrits: ['PRIT-8646'],
+    testPlanPrits: [],
   },
   {
     name: 'VMPOS - ALGRAGIDE',
@@ -69,8 +66,8 @@ export const POSITIONS: PositionDefinition[] = [
   {
     name: 'Automação',
     testPlans: {
-      portugal: 'PRIT-5525',
-      espanha: 'PRIT-5573',
+      portugal: '',
+      espanha: '',
     },
   },
 ];

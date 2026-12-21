@@ -254,7 +254,7 @@
 
 </div>
 
-<div data-editor-only style="margin-top:24px;text-align:right;">
+<div data-editor-only style="margin-top:24px;text-align:left;">
     <button id="clear-saved-report-data" type="button" onclick="clearSavedReportData()">
         Limpar dados de Estado global e Principais Bloqueadores
     </button>
@@ -318,12 +318,16 @@
         });
     }
 
-    function prepareReportForCopy(report, restoreActions, omitMissingReleaseLinks = false) {
+    function prepareReportForCopy(report, restoreActions, omitMissingReleaseLinks = false, omitExtractionWarnings = false) {
         // Substitui os controlos por texto durante a cópia síncrona.
         function removeDuringCopy(element) {
             const placeholder = document.createComment('editor-only');
             restoreActions.push(() => placeholder.replaceWith(element));
             element.replaceWith(placeholder);
+        }
+
+        if (omitExtractionWarnings) {
+            report.querySelectorAll('[data-extraction-warnings]').forEach(removeDuringCopy);
         }
 
         // Remove conteúdos desmarcados, incluindo secções que ficaram vazias.
@@ -584,7 +588,7 @@
         const restoreActions = [];
 
         try {
-            prepareReportForCopy(report, restoreActions, true);
+            prepareReportForCopy(report, restoreActions, true, true);
             range.selectNodeContents(report);
             selection.removeAllRanges();
             selection.addRange(range);

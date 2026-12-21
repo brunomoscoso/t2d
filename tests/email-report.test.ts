@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { chromium, type Page } from 'playwright';
 import { createEmailReport } from '../src/reports/email.report';
+import { createPositionPicker } from '../src/reports/global-status.report';
+import { globalStatusScript, globalStatusStyles } from '../src/reports/global-status-editor.report';
 import { POSITIONS } from '../src/config/positions.config';
 import type { PositionReport } from '../src/types/report.types';
 
@@ -267,7 +269,6 @@ test('edita, guarda e copia os estados globais no relatório de e-mail', async (
     channel: process.platform === 'win32' ? 'msedge' : undefined,
     headless: true,
   });
-
   try {
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
     const errors: string[] = [];
@@ -530,6 +531,37 @@ test('edita, guarda e copia os estados globais no relatório de e-mail', async (
       colors[0],
     );
     assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});
+
+test('minimiza o seletor de postos sem ocultar a contagem', async () => {
+  const browser = await chromium.launch({
+    channel: process.platform === 'win32' ? 'msedge' : undefined,
+    headless: true,
+  });
+
+  try {
+    const page = await browser.newPage({ viewport: { width: 375, height: 700 } });
+    await page.setContent(`
+      <style>${globalStatusStyles}</style>
+      ${createPositionPicker(fixture().map((position) => ({ ...position, testPlanPrit: '' })))}
+      <table id="global-status-table" data-report-key=""><tbody></tbody></table>
+      <script>${globalStatusScript}</script>
+    `);
+
+    const content = page.locator('#global-position-content');
+    const toggle = page.locator('[data-toggle-position-picker]');
+    assert.equal(await content.isVisible(), false);
+    assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+    assert.equal(await toggle.innerText(), 'Expandir');
+    assert.equal(await page.locator('#global-position-count').isVisible(), true);
+    await toggle.click();
+    assert.equal(await content.isVisible(), true);
+    assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
+    await toggle.click();
+    assert.equal(await content.isVisible(), false);
   } finally {
     await browser.close();
   }
