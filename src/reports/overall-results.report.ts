@@ -46,6 +46,7 @@ export function createOverallResultsSection(overall: OverallResults): string {
         })
         .join('');
       const rows = plan.types
+        .filter((result) => result.available && result.total > 0)
         .map((result) => {
           const cells = [...plan.statuses, null]
             .map((status) => {

@@ -14,6 +14,7 @@ export function collectCertifications(positions: PositionReport[]) {
       defects: string[];
       priorities: Record<string, ReturnType<typeof getPriorityMeta>>;
       aliases: string[];
+      versions: string[];
     }
   >();
   for (const position of positions) {
@@ -53,8 +54,12 @@ export function collectCertifications(positions: PositionReport[]) {
         title;
       const key = keyOf(title);
       if (!groups.has(key))
-        groups.set(key, { key, title, defects: [], priorities: {}, aliases: [] });
+        groups.set(key, { key, title, defects: [], priorities: {}, aliases: [], versions: [] });
       const group = groups.get(key)!;
+      for (const version of report.fixVersions ?? []) {
+        const value = clean(version);
+        if (value && !group.versions.includes(value)) group.versions.push(value);
+      }
       if (!group.aliases.includes(legacyKey)) group.aliases.push(legacyKey);
       for (const issue of report.issueLinks) {
         const prit = issue.prit.trim().toUpperCase();
@@ -68,6 +73,7 @@ export function collectCertifications(positions: PositionReport[]) {
   }
   const priorityOrder = ['Highest', 'High', 'Medium', 'Low', 'Lowest', 'Unknown'];
   for (const group of groups.values()) {
+    group.versions.sort((a, b) => a.localeCompare(b, 'pt', { numeric: true }));
     group.defects.sort(
       (a, b) =>
         priorityOrder.indexOf(group.priorities[a].label) -
@@ -85,10 +91,11 @@ export function createDnrSection(positions: PositionReport[]): string {
   return `<section id="dnr-section" aria-labelledby="dnr-title" style="margin:0 0 20px;">
     <h2 id="dnr-title" style="margin:0 0 10px;font-size:14px;color:#142e57;">UCs — Use cases<button type="button" data-remove-dnr-section data-editor-only aria-label="Remover seção UCs" style="float:right;">×</button></h2>
     <table id="dnr-table" class="report-summary-table" width="100%" cellpadding="0" cellspacing="0" data-certifications="${escapeHtml(JSON.stringify(groups))}" data-jira-url="${escapeHtml(JIRA_URL.replace(/\/$/, ''))}" style="width:100%;table-layout:fixed;border-collapse:collapse;background:#ffffff;font-family:Arial,Helvetica,sans-serif;font-size:11px;line-height:1.5;color:#172b4d;">
-    <thead><tr>${['UC', 'Tipo de Certificação', 'Defects Associados'].map((label) => `<th scope="col" style="${cell}background:#244779;color:#ffffff;">${label}</th>`).join('')}</tr></thead>
+    <thead><tr>${['UC', 'Versão', 'Tipo de Certificação', 'Defects Associados'].map((label) => `<th scope="col" style="${cell}background:#244779;color:#ffffff;">${label}</th>`).join('')}</tr></thead>
     <tbody><tr data-dnr-row>
     <td style="${cell}"><div style="display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0;"><span data-uc-display></span><button type="button" data-remove-dnr data-editor-only aria-label="Remover UC" title="Remover UC">×</button></div>
     <details data-uc-editor data-editor-only style="margin-top:6px;"><summary style="cursor:pointer;color:#0052cc;">Editar UC e link</summary><label style="display:block;margin-top:6px;">Número do UC<input data-dnr-field="number" aria-label="Número do UC" placeholder="UC 5252"></label><label style="display:block;margin-top:6px;">Link do UC<input data-dnr-field="url" aria-label="Link do UC" placeholder="https://..."></label><button type="button" data-save-uc style="margin-top:6px;">Concluir</button></details></td>
+    <td data-uc-version style="${cell}"></td>
     <td style="${cell}"><select data-dnr-field="certification" aria-label="Tipo de Certificação"><option value=""></option>${groups.map((group) => `<option value="${escapeHtml(group.key)}">${escapeHtml(group.title)}</option>`).join('')}</select></td>
     <td data-dnr-defects style="${cell}"></td></tr></tbody></table>
     <button type="button" data-add-dnr data-editor-only style="margin-top:10px;">Adicionar UC</button>
@@ -164,6 +171,7 @@ export const dnrScript = `
         links.style.cssText = 'padding:2px 0;line-height:1.8;';
         cell.appendChild(links);
         const group = groups.find(group => group.key === select.value);
+        row.querySelector('[data-uc-version]').textContent = group ? (group.versions.join(', ') || 'Não informada') : '';
         (group ? group.defects : []).forEach(prit => {
           const item = document.createElement('span');
           item.style.cssText = 'display:inline-block;margin:0 6px 4px 0;padding:2px 7px;border:1px solid #dce5f0;border-radius:4px;background:#f4f7fc;';

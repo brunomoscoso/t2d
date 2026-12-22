@@ -15,6 +15,7 @@ function fixture(): PositionReport[] {
         prit: `PRIT-${index + 1}`,
         position,
         testType: 'certification',
+        fixVersions: ['PPX v5.8.0.7 <QA>'],
         title: `[${position}] Certification - ${index ? 'customer   DISPLAY' : 'Customer Display'}`,
         mainStatus: 'OPEN',
         totalTests: 0,
@@ -121,6 +122,7 @@ test('DNRs: merges position prefixes and migrates saved selections', async () =>
       'digital invoice qr code',
     );
     assert.equal(await page.locator('[data-dnr-field="number"]').inputValue(), 'DNR-42');
+    assert.equal(await page.locator('[data-uc-version]').textContent(), 'Não informada');
     assert.equal(await page.locator('[data-dnr-field="url"]').inputValue(), 'https://repo.test/42');
     assert.deepEqual(
       await page.locator('[data-dnr-defects] a').allTextContents(),
@@ -137,6 +139,16 @@ test('DNRs: merges position prefixes and migrates saved selections', async () =>
   positions[0].reports[0].title = '[PT] Certification - [Feature A] Customer Display';
   positions[1].reports[0].title = '[PT] Certification - [Feature B] Customer Display';
   assert.equal(collectCertifications(positions).length, 5);
+});
+
+test('UC versions come only from matching certification executions and are deduplicated', () => {
+  const positions = fixture();
+  positions[0].fixVersions = ['Unrelated v9.0'];
+  positions[0].reports[0].fixVersions = ['PPX v5.8', 'PPX v5.6', 'PPX v5.8'];
+  positions[1].reports[0].fixVersions = ['PPX v5.8'];
+  const groups = collectCertifications(positions);
+  assert.deepEqual(groups[0].versions, ['PPX v5.6', 'PPX v5.8']);
+  assert.deepEqual(groups[1].versions, []);
 });
 
 test('DNRs: sorts defects by priority after merging certifications', () => {
@@ -222,6 +234,12 @@ test('DNRs: edição, persistência, linhas, cópia, download e remoção comple
       'https://repo.test/doc?a=1&b=2',
     );
     await page.locator('[data-dnr-field="certification"]').selectOption('customer display');
+    assert.equal(await page.locator('[data-uc-version]').textContent(), 'PPX v5.8.0.7 <QA>');
+    await page.locator('[data-dnr-field="certification"]').selectOption('digital invoice sms');
+    assert.equal(await page.locator('[data-uc-version]').textContent(), 'Não informada');
+    await page.locator('[data-dnr-field="certification"]').selectOption('');
+    assert.equal(await page.locator('[data-uc-version]').textContent(), '');
+    await page.locator('[data-dnr-field="certification"]').selectOption('customer display');
     assert.equal(await page.locator('[data-dnr-defects] a').count(), 3);
     assert.deepEqual(await page.locator('[data-dnr-priority]').allTextContents(), [
       ' · Low',
@@ -238,6 +256,7 @@ test('DNRs: edição, persistência, linhas, cópia, download e remoção comple
       'https://repo.test/doc?a=1&b=2',
     );
     assert.equal(await rows.first().locator('input').first().inputValue(), 'DNR <123>');
+    assert.equal(await rows.first().locator('[data-uc-version]').textContent(), 'PPX v5.8.0.7 <QA>');
     await rows.nth(1).locator('[data-remove-dnr]').click();
     assert.equal(await rows.count(), 1);
     async function copy() {
@@ -261,6 +280,8 @@ test('DNRs: edição, persistência, linhas, cópia, download e remoção comple
       0,
     );
     assert.match(await preview.locator('#dnr-section').innerText(), /DNR <123>/);
+    assert.ok((await preview.locator('#dnr-section').innerText()).includes('PPX v5.8.0.7 <QA>'));
+    assert.equal(await page.locator('[data-uc-version]').textContent(), 'PPX v5.8.0.7 <QA>');
     assert.equal(
       await preview.locator('[data-uc-display] a').getAttribute('href'),
       'https://repo.test/doc?a=1&b=2',
@@ -276,6 +297,7 @@ test('DNRs: edição, persistência, linhas, cópia, download e remoção comple
       return Buffer.concat(chunks).toString('utf8');
     }
     await preview.setContent(await download());
+    assert.ok((await preview.locator('#dnr-section').innerText()).includes('PPX v5.8.0.7 <QA>'));
     assert.equal(
       await preview.locator('[data-uc-display] a').getAttribute('href'),
       'https://repo.test/doc?a=1&b=2',
